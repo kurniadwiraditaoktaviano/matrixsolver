@@ -631,7 +631,7 @@ class _MatrixCalculatorScreenState extends State<MatrixCalculatorScreen> {
             const SizedBox(height: 12),
             _buildSolutionCard(),
             const SizedBox(height: 24),
-            Center(child: Text('© Matrix Solver', style: Theme.of(context).textTheme.bodySmall)),
+            Center(child: Text('© Kurnia_DRO & Fauzan Teza', style: Theme.of(context).textTheme.bodySmall)),
             const SizedBox(height: 24),
           ]),
         ),
