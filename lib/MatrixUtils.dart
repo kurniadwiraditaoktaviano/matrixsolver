@@ -24,8 +24,8 @@ class MatrixOps {
     return maxRow;
   }
 
-  // Basic
   static List<List<double>> transpose(List<List<double>> A) {
+    if (A.isEmpty) return <List<double>>[];
     final r = A.length;
     final c = A[0].length;
     final T = List.generate(c, (_) => List.filled(r, 0.0));
@@ -33,7 +33,7 @@ class MatrixOps {
     return T;
   }
 
-  // LU pivot parsial
+  // pivot parsial dekomposisi lu
   static LUResult? luDecomposition(List<List<double>> A) {
     if (!isSquare(A)) return null;
     final n = A.length;
@@ -69,7 +69,6 @@ class MatrixOps {
           }
         }
       } else {
-        // pivot ~ 0 -> continue (singular or near singular)
         for (int i = k + 1; i < n; i++) mat[i][k] = 0.0;
       }
     }
@@ -97,7 +96,6 @@ class MatrixOps {
     final pb = List<double>.filled(n, 0.0);
     for (int i = 0; i < n; i++) pb[i] = b[lu.pivot[i]];
 
-    // forward
     final y = List<double>.filled(n, 0.0);
     for (int i = 0; i < n; i++) {
       double s = pb[i];
@@ -105,7 +103,6 @@ class MatrixOps {
       y[i] = s;
     }
 
-    // backward
     final x = List<double>.filled(n, 0.0);
     for (int i = n - 1; i >= 0; i--) {
       double s = y[i];
@@ -117,6 +114,7 @@ class MatrixOps {
     return x;
   }
 
+  // Inverse via LU
   static List<List<double>>? inverse(List<List<double>> A) {
     if (!isSquare(A)) return null;
     final n = A.length;
@@ -134,6 +132,7 @@ class MatrixOps {
     return inv;
   }
 
+  // Determinan via LU
   static double determinant(List<List<double>> A) {
     if (!isSquare(A)) throw ArgumentError('Determinant only for square matrices');
     final lu = luDecomposition(A);
@@ -210,13 +209,13 @@ class MatrixOps {
         final tmp = mat[row];
         mat[row] = mat[sel];
         mat[sel] = tmp;
-        record('Swap baris $row dan $sel');
+        record('Swap baris ${row + 1} dan ${sel + 1}');
       }
 
       final pivotVal = mat[row][col];
       if (pivotVal.abs() > eps) {
         for (int j = col; j < m; j++) mat[row][j] /= pivotVal;
-        record('Normalisasi baris $row (pivot kolom $col menjadi 1)');
+        record('Normalisasi baris ${row + 1} (pivot kolom ${col + 1} menjadi 1)');
       }
 
       for (int i = 0; i < n; i++) {
@@ -224,15 +223,17 @@ class MatrixOps {
         final factor = mat[i][col];
         if (factor.abs() < eps) continue;
         for (int j = col; j < m; j++) mat[i][j] -= factor * mat[row][j];
-        record('Eliminasi baris $i menggunakan baris $row');
+        record('Eliminasi baris ${i + 1} menggunakan baris ${row + 1}');
       }
       row++;
     }
 
+    for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) if (mat[i][j].abs() < eps) mat[i][j] = 0.0;
+    record('Hasil RREF');
+
     return {'snapshots': snapshots, 'descriptions': descs, 'rref': mat};
   }
 
-  // Dekomposisi LU
   static Map<String, dynamic>? luWithSteps(List<List<double>> A) {
     if (!isSquare(A)) return null;
     final n = A.length;
@@ -256,7 +257,7 @@ class MatrixOps {
           maxRow = i;
         }
       }
-      steps.add('Pivot kolom $k: max abs = ${maxAbs.toStringAsExponential(6)} pada baris $maxRow');
+      steps.add('Pivot kolom ${k + 1}: max abs = ${maxAbs.toStringAsExponential(6)} pada baris ${maxRow + 1}');
       if (maxRow != k) {
         final tmp = mat[k];
         mat[k] = mat[maxRow];
@@ -265,22 +266,26 @@ class MatrixOps {
         pivot[k] = pivot[maxRow];
         pivot[maxRow] = t;
         pivotSign = -pivotSign;
-        steps.add('Swap baris $k <-> $maxRow');
+        steps.add('Swap baris ${k + 1} <-> ${maxRow + 1}');
         recordMatrix('Setelah swap');
       }
       final pivotVal = mat[k][k];
-      steps.add('Pivot dipilih: ${pivotVal.toStringAsExponential(6)}');
+      steps.add('Pivot dipilih (baris ${k + 1}): ${pivotVal.toStringAsExponential(6)}');
+
       for (int i = k + 1; i < n; i++) {
         double mult = 0;
         if (pivotVal.abs() > eps) {
           mat[i][k] /= pivotVal;
           mult = mat[i][k];
+        } else {
+          mat[i][k] = 0.0;
+          mult = 0.0;
         }
-        steps.add('Multiplier untuk baris $i: ${mult.toStringAsFixed(8)}');
+        steps.add('Multiplier untuk baris ${i + 1}: ${mult.toStringAsFixed(8)}');
         for (int j = k + 1; j < n; j++) {
           mat[i][j] -= mult * mat[k][j];
         }
-        recordMatrix('Setelah eliminasi baris $i');
+        recordMatrix('Setelah eliminasi baris ${i + 1}');
       }
     }
 
@@ -347,7 +352,7 @@ class MatrixOps {
       }
       final diag = U[i][i];
       if (diag.abs() < eps) {
-        backward.add('Diagonal U[$i][$i] ~ 0 -> singular');
+        backward.add('Diagonal U[${i + 1}][${i + 1}] ~ 0 -> singular');
         return {'solution': null, 'decompositionSteps': decompSteps, 'forwardSteps': forward, 'backwardSteps': backward};
       }
       x[i] = s / diag;
@@ -362,5 +367,21 @@ class MatrixOps {
     final inv = inverse(A);
     if (inv == null) return null;
     return _infNorm(A) * _infNorm(inv);
+  }
+
+  static List<List<double>>? inverse2x2(List<List<double>> A) {
+    if (A.length != 2 || A[0].length != 2) return null;
+    final a = A[0][0], b = A[0][1], c = A[1][0], d = A[1][1];
+    final det = a * d - b * c;
+    if (det.abs() < eps) return null;
+    final invDet = 1.0 / det;
+    return [
+      [ d * invDet, -b * invDet ],
+      [ -c * invDet, a * invDet ]
+    ];
+  }
+
+  static String prettyPrint(List<List<double>> A, {int precision = 4}) {
+    return A.map((r) => r.map((v) => v.toStringAsFixed(precision)).join('\t')).join('\n');
   }
 }
